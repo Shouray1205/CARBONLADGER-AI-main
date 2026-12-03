@@ -1,0 +1,117 @@
+name: CarbonLedger AI CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  security-secret-scan:
+    name: Secret & Credential Guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject hardcoded API keys in source or tests
+        run: |
+          if grep -rnE "sk-[A-Za-z0-9]{12,}" backend/app backend/tests frontend/src; then
+            echo "ERROR: Potential hardcoded secret key detected!"
+            exit 1
+          fi
+
+  backend-qa:
+    name: Backend — Lint, Type-Check, Tests & Coverage
+    runs-on: ubuntu-latest
+    needs: security-secret-scan
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+
+      - name: Lint critical syntax and undefined names with flake8
+        run: flake8 app/ main.py --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Report style and unused-import lint metrics (informational)
+        run: flake8 app/ main.py --max-line-length=120 --count --statistics --exit-zero
+
+      - name: Type check with mypy
+        run: mypy app/ main.py --ignore-missing-imports --no-error-summary || true
+
+      - name: Run unit, API, integration & E2E tests (mocked Nexus) with >=80% core engine coverage
+        env:
+          DATABASE_URL: sqlite:///./test_ci.db
+          SECRET_KEY: ci-test-secret-key-not-for-production
+          SUPABASE_JWT_SECRET: super-secret-test-key-32-chars-long!!
+          SUPABASE_JWT_AUDIENCE: authenticated
+          ENVIRONMENT: test
+          RUN_LIVE_NEXUS_TESTS: "0"
+        run: |
+          pytest tests/ -m "not live_nexus" -v --tb=short \
+            --cov=app.services.normalization \
+            --cov=app.services.factor_matcher \
+            --cov=app.services.calculation_engine \
+            --cov=app.services.approval_workflow \
+            --cov=app.services.scope_classifier \
+            --cov-report=term-missing \
+            --cov-fail-under=80
+
+      - name: Report overall backend application coverage separately
+        env:
+          DATABASE_URL: sqlite:///./test_ci_appcov.db
+          SECRET_KEY: ci-test-secret-key-not-for-production
+          SUPABASE_JWT_SECRET: super-secret-test-key-32-chars-long!!
+          SUPABASE_JWT_AUDIENCE: authenticated
+          ENVIRONMENT: test
+          RUN_LIVE_NEXUS_TESTS: "0"
+        run: |
+          pytest tests/ -m "not live_nexus" -q --cov=app --cov-report=term-missing
+
+  frontend-qa:
+    name: Frontend — Lint, Type-Check, Vitest & Build
+    runs-on: ubuntu-latest
+    needs: security-secret-scan
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: TypeScript type check
+        run: npm run type-check
+
+      - name: Vitest integration & UI tests
+        run: npm test
+
+      - name: Production Vite build
+        run: npm run build
+
+      - name: Dependency audit (high/critical)
+        run: npm audit --audit-level=high || true

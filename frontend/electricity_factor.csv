@@ -1,0 +1,2 @@
+﻿Factor ID,Factor Name,Activity,Emission Factor,Factor Unit,Scope,Activity Unit,Year,Geography,Source Name,Source Reference,Effective From,Effective To,Methodology
+IND-ELEC-2024-25,Grid electricity - India 2024,electricity,0.710,kgCO2/kWh,Scope 2,kWh,2024,India,Central Electricity Authority (CEA),CEA CO2 Baseline Database Version 22.0 ,2024-04-01,2025-03-31,Sample value for testing only - not verified for emissions reporting

@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 20% 98.5%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    /* Forest / Emerald Enterprise Accent */
+    --primary: 158 64% 32%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 25% 95%;
+    --secondary-foreground: 222 47% 14%;
+    --muted: 210 20% 94.5%;
+    --muted-foreground: 215 16% 45%;
+    --accent: 156 40% 94%;
+    --accent-foreground: 158 64% 24%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 20% 89%;
+    --input: 214 20% 89%;
+    --ring: 158 64% 32%;
+    --radius: 0.625rem;
+  }
+
+  .dark {
+    --background: 222 40% 7%;
+    --foreground: 210 40% 97%;
+    --card: 222 36% 10%;
+    --card-foreground: 210 40% 97%;
+    --popover: 222 36% 10%;
+    --popover-foreground: 210 40% 97%;
+    --primary: 158 58% 43%;
+    --primary-foreground: 160 80% 8%;
+    --secondary: 217 28% 16%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217 26% 15%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 160 32% 17%;
+    --accent-foreground: 156 64% 72%;
+    --destructive: 0 65% 44%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217 26% 19%;
+    --input: 217 26% 19%;
+    --ring: 158 58% 43%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1, "cv02" 1, "cv03" 1;
+  }
+}
+
+/* Restrained SaaS elevation utilities */
+.cl-card-shadow {
+  box-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.03);
+}
