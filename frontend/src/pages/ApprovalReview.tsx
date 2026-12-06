@@ -150,7 +150,12 @@ export function ApprovalReview() {
       qc.invalidateQueries({ queryKey: ['period-worksheets'] })
       qc.invalidateQueries({ queryKey: ['gaps'] })
     },
-    onError: (err) => toast.error('Transition blocked', (err as Error).message),
+    onError: (err) => {
+      toast.error('Transition blocked', (err as Error).message)
+      setPendingAction(null)
+      qc.invalidateQueries({ queryKey: ['worksheet-approval'] })
+      qc.invalidateQueries({ queryKey: ['gaps'] })
+    },
   })
 
   const approvalStatus = statusQuery.data
