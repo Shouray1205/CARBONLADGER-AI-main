@@ -9,7 +9,7 @@ import {
   Shield,
   X,
 } from 'lucide-react'
-import { api, getAuthToken, setAuthToken, type PaginatedResponse } from '@/lib/api'
+import { api, getAuthToken, type PaginatedResponse } from '@/lib/api'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -59,9 +59,8 @@ function ResultStatusBadge({ status, isStale }: { status: string; isStale: boole
 }
 
 export function CalculationWorksheet() {
-  const { selectedOrgId: wsOrgId, selectedPeriodId: wsPeriodId, token: wsToken, canWrite } = useWorkspace()
-  const [tokenInput, setTokenInput] = useState<string>(getAuthToken() || '')
-  const [authRequired, setAuthRequired] = useState<boolean>(false)
+  const { selectedOrgId: wsOrgId, selectedPeriodId: wsPeriodId, token: wsToken, canWrite, openAuthModal } = useWorkspace()
+  const [authRequired, setAuthRequired] = useState<boolean>(!getAuthToken())
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([])
   const [selectedOrgId, setSelectedOrgId] = useState<string>(wsOrgId || '')
   const [periods, setPeriods] = useState<ReportingPeriodItem[]>([])
@@ -76,10 +75,7 @@ export function CalculationWorksheet() {
   }, [wsPeriodId])
 
   useEffect(() => {
-    if (wsToken !== null) {
-      setTokenInput(wsToken)
-      setAuthRequired(false)
-    }
+    setAuthRequired(!wsToken)
   }, [wsToken])
   const [factorSets, setFactorSets] = useState<EmissionFactorSet[]>([])
   const [selectedFactorSetId, setSelectedFactorSetId] = useState<string>('')
@@ -101,6 +97,10 @@ export function CalculationWorksheet() {
   const [showLogs, setShowLogs] = useState<boolean>(false)
 
   const fetchOrganizations = useCallback(async () => {
+    if (!getAuthToken()) {
+      setAuthRequired(true)
+      return
+    }
     const res = await api.get<OrganizationItem[]>('/api/organizations')
     if (res.status === 401) {
       setAuthRequired(true)
@@ -113,9 +113,14 @@ export function CalculationWorksheet() {
         setSelectedOrgId(res.data[0].id)
       }
     }
-  }, [selectedOrgId])
+  }, [selectedOrgId, wsToken])
 
   const fetchContextAndRuns = useCallback(async () => {
+    if (!getAuthToken()) {
+      setAuthRequired(true)
+      setLoading(false)
+      return
+    }
     if (!selectedOrgId) {
       setLoading(false)
       return
@@ -148,7 +153,7 @@ export function CalculationWorksheet() {
       }
     }
     setLoading(false)
-  }, [selectedOrgId, activeRun?.id])
+  }, [selectedOrgId, activeRun?.id, wsToken])
 
   const fetchRunDetails = useCallback(async (runId: string) => {
     const [resResp, logsResp] = await Promise.all([
@@ -172,13 +177,6 @@ export function CalculationWorksheet() {
       fetchRunDetails(activeRun.id)
     }
   }, [activeRun?.id, fetchRunDetails])
-
-  const handleSaveToken = (e: React.FormEvent) => {
-    e.preventDefault()
-    setAuthToken(tokenInput)
-    setAuthRequired(false)
-    fetchOrganizations()
-  }
 
   const handleConfirmRunCalculation = async () => {
     if (!selectedOrgId) return
@@ -269,17 +267,13 @@ export function CalculationWorksheet() {
               Authentication Required
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSaveToken} className="flex gap-2">
-              <input
-                type="password"
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="Paste Bearer JWT token..."
-                className="flex-1 rounded-md border bg-background px-3 py-2 text-sm"
-              />
-              <Button type="submit" size="sm">Connect</Button>
-            </form>
+          <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-sm text-amber-900">
+              Sign in with your email and password to view calculation worksheets and run carbon accounting calculations.
+            </p>
+            <Button type="button" size="sm" onClick={openAuthModal}>
+              Sign In
+            </Button>
           </CardContent>
         </Card>
       )}

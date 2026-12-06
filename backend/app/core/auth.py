@@ -51,17 +51,23 @@ class JWKSCache:
         return self.cached_keys.get(kid) if kid else None
 
     def refresh(self, jwks_url: str) -> None:
-        try:
-            with httpx.Client(timeout=5.0) as client:
-                resp = client.get(jwks_url)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    keys = data.get("keys", [])
-                    self.cached_keys = {k.get("kid", str(i)): k for i, k in enumerate(keys)}
-                    self.last_fetched = time.time()
-                    logger.info("JWKS refreshed", keys_count=len(self.cached_keys))
-        except Exception as exc:
-            logger.warning("Failed to refresh JWKS from Supabase", error=str(exc))
+        last_exc: Optional[Exception] = None
+        for attempt in range(1, 3):
+            try:
+                transport = httpx.HTTPTransport(local_address="0.0.0.0", retries=1)
+                with httpx.Client(timeout=10.0, transport=transport, trust_env=False) as client:
+                    resp = client.get(jwks_url)
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        keys = data.get("keys", [])
+                        self.cached_keys = {k.get("kid", str(i)): k for i, k in enumerate(keys)}
+                        self.last_fetched = time.time()
+                        logger.info("JWKS refreshed", keys_count=len(self.cached_keys))
+                        return
+            except Exception as exc:
+                last_exc = exc
+        if last_exc is not None:
+            logger.warning("Failed to refresh JWKS from Supabase", error=repr(last_exc))
 
     def set_mock_keys(self, keys: Dict[str, Any]) -> None:
         """Testing hook to inject mock keys without network calls."""
@@ -196,6 +202,8 @@ def get_current_user(
 
     # Fetch user or synchronize profile on demand
     user = db.execute(select(UserProfile).where(UserProfile.id == user_uuid)).scalar_one_or_none()
+    if not user and email:
+        user = db.execute(select(UserProfile).where(UserProfile.email == email)).scalar_one_or_none()
     if not user:
         user = UserProfile(
             id=user_uuid,

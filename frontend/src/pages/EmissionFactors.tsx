@@ -15,7 +15,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { api, getAuthToken, setAuthToken, type PaginatedResponse } from '@/lib/api'
+import { api, getAuthToken, type PaginatedResponse } from '@/lib/api'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -60,9 +60,8 @@ function FactorStatusBadge({ status }: { status: string }) {
 }
 
 export function EmissionFactors() {
-  const { selectedOrgId: wsOrgId, token: wsToken, canWrite, isAdmin } = useWorkspace()
-  const [tokenInput, setTokenInput] = useState<string>(getAuthToken() || '')
-  const [authRequired, setAuthRequired] = useState<boolean>(false)
+  const { selectedOrgId: wsOrgId, token: wsToken, canWrite, isAdmin, openAuthModal } = useWorkspace()
+  const [authRequired, setAuthRequired] = useState<boolean>(!getAuthToken())
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([])
   const [selectedOrgId, setSelectedOrgId] = useState<string>(wsOrgId || '')
 
@@ -71,10 +70,7 @@ export function EmissionFactors() {
   }, [wsOrgId])
 
   useEffect(() => {
-    if (wsToken !== null) {
-      setTokenInput(wsToken)
-      setAuthRequired(false)
-    }
+    setAuthRequired(!wsToken)
   }, [wsToken])
 
   // Factor Sets & Factors List
@@ -109,6 +105,10 @@ export function EmissionFactors() {
   const [validationErrors, setValidationErrors] = useState<string | null>(null)
 
   const fetchOrganizations = useCallback(async () => {
+    if (!getAuthToken()) {
+      setAuthRequired(true)
+      return
+    }
     const res = await api.get<OrganizationItem[]>('/api/organizations')
     if (res.status === 401) {
       setAuthRequired(true)
@@ -121,9 +121,14 @@ export function EmissionFactors() {
         setSelectedOrgId(res.data[0].id)
       }
     }
-  }, [selectedOrgId])
+  }, [selectedOrgId, wsToken])
 
   const fetchRegistryData = useCallback(async () => {
+    if (!getAuthToken()) {
+      setAuthRequired(true)
+      setLoading(false)
+      return
+    }
     setLoading(true)
     const setParams = new URLSearchParams({ page: '1', size: '50' })
     if (selectedOrgId) setParams.set('organization_id', selectedOrgId)
@@ -150,7 +155,7 @@ export function EmissionFactors() {
     if (setsRes.data) setFactorSets(setsRes.data.items)
     if (factorsRes.data) setFactors(factorsRes.data)
     setLoading(false)
-  }, [selectedOrgId, page, search, scopeFilter, statusFilter, setFilter])
+  }, [selectedOrgId, page, search, scopeFilter, statusFilter, setFilter, wsToken])
 
   useEffect(() => {
     fetchOrganizations()
@@ -159,14 +164,6 @@ export function EmissionFactors() {
   useEffect(() => {
     fetchRegistryData()
   }, [fetchRegistryData])
-
-  const handleSaveToken = (e: React.FormEvent) => {
-    e.preventDefault()
-    setAuthToken(tokenInput)
-    setAuthRequired(false)
-    fetchOrganizations()
-    fetchRegistryData()
-  }
 
   const handlePreviewFile = async () => {
     if (!uploadFile) return
@@ -317,17 +314,13 @@ export function EmissionFactors() {
               Authentication Required
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSaveToken} className="flex gap-2">
-              <input
-                type="password"
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="Paste Bearer JWT token..."
-                className="flex-1 rounded-md border bg-background px-3 py-2 text-sm"
-              />
-              <Button type="submit" size="sm">Connect</Button>
-            </form>
+          <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-sm text-amber-900">
+              Sign in with your email and password to manage emission factor sets and upload spreadsheets.
+            </p>
+            <Button type="button" size="sm" onClick={openAuthModal}>
+              Sign In
+            </Button>
           </CardContent>
         </Card>
       )}

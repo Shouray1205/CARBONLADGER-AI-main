@@ -19,7 +19,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { api, getAuthToken, setAuthToken } from '@/lib/api'
+import { api } from '@/lib/api'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -55,10 +55,9 @@ function VerificationBadge({ status }: { status: string }) {
 }
 
 export function SourceLedger() {
-  const { selectedOrgId: wsOrgId, selectedPeriodId: wsPeriodId, token: wsToken, canWrite } = useWorkspace()
+  const { selectedOrgId: wsOrgId, selectedPeriodId: wsPeriodId, token: wsToken, canWrite, openAuthModal } = useWorkspace()
 
   // Auth / Tenant Selection
-  const [tokenInput, setTokenInput] = useState<string>(getAuthToken() || '')
   const [authRequired, setAuthRequired] = useState<boolean>(false)
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([])
   const [selectedOrgId, setSelectedOrgId] = useState<string>(wsOrgId || '')
@@ -69,7 +68,9 @@ export function SourceLedger() {
 
   useEffect(() => {
     if (wsToken !== null) {
-      setTokenInput(wsToken)
+      {wsToken && (
+        void 0
+      )}
       setAuthRequired(false)
     }
   }, [wsToken])
@@ -165,14 +166,6 @@ export function SourceLedger() {
   useEffect(() => {
     fetchLedger()
   }, [fetchLedger])
-
-  const handleSaveToken = (e: React.FormEvent) => {
-    e.preventDefault()
-    setAuthToken(tokenInput)
-    setAuthRequired(false)
-    fetchOrganizations()
-    fetchLedger()
-  }
 
   const openSourceInspector = async (item: ActivityLedgerItem) => {
     setSourceModalItem(item)
@@ -351,20 +344,13 @@ export function SourceLedger() {
               Authentication Required
             </CardTitle>
             <CardDescription className="text-amber-800 dark:text-amber-300">
-              Enter your Supabase JWT access token to query tenant-isolated organization ledger records.
+              Sign in with your email and password to query tenant-isolated organization ledger records.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSaveToken} className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="password"
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="Paste Bearer JWT token..."
-                className="flex-1 rounded-md border bg-background px-3 py-2 text-sm"
-              />
-              <Button type="submit" size="sm">Connect Session</Button>
-            </form>
+            <Button type="button" size="sm" onClick={openAuthModal}>
+              Sign In
+            </Button>
           </CardContent>
         </Card>
       )}

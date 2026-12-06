@@ -25,6 +25,7 @@ from fastapi.responses import JSONResponse
 from app.api.routers import (
     activities,
     analytics,
+    auth,
     calculations,
     evidence,
     factors,
@@ -77,6 +78,7 @@ register_exception_handlers(app)
 
 # ── Routers ───────────────────────────────────────────────────
 app.include_router(health.router, prefix="/api")
+app.include_router(auth.router, prefix="/api")
 app.include_router(organizations.router, prefix="/api")
 app.include_router(reporting_periods.router, prefix="/api")
 app.include_router(evidence.router, prefix="/api")

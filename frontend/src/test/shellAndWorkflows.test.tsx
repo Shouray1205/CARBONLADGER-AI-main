@@ -351,10 +351,16 @@ describe('App Shell, Navigation, Auth, Role Visibility & Dashboard', () => {
     const signInBtns = screen.getAllByRole('button', { name: /Sign In/i })
     fireEvent.click(signInBtns[0])
 
-    const input = await screen.findByLabelText('Bearer JWT Token')
+    // Default modal shows Email Address and Password inputs
+    expect(await screen.findByLabelText(/Email Address/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Password/i)).toBeInTheDocument()
+
+    // Switch to optional advanced Bearer JWT token flow
+    fireEvent.click(screen.getByRole('button', { name: /Use JWT token instead/i }))
+    const input = await screen.findByLabelText(/Bearer JWT Token/i)
     const jwt = createTestJwt(USER_ANALYST, 'analyst@alpha.com')
     fireEvent.change(input, { target: { value: jwt } })
-    fireEvent.click(screen.getByRole('button', { name: /Save Session/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save Token/i }))
 
     await waitFor(() => {
       expect(screen.getByText('analyst@alpha.com')).toBeInTheDocument()

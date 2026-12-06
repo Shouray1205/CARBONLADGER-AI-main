@@ -5,8 +5,13 @@ import {
   apiOrThrow,
   decodeJwtIdentity,
   getAuthToken,
+  getRefreshToken,
+  isTokenExpiringSoon,
+  onTokenRefreshed,
   onUnauthorizedSession,
+  refreshAccessToken,
   setAuthToken,
+  setRefreshToken,
   type JwtIdentity,
 } from '@/lib/api'
 import type {
@@ -44,7 +49,7 @@ interface WorkspaceContextValue {
   sessionExpiredMessage: string | null
   openAuthModal: () => void
   closeAuthModal: () => void
-  loginWithToken: (token: string) => void
+  loginWithToken: (token: string, refreshToken?: string | null) => void
   logout: () => void
 
   organizations: OrganizationDetail[]
@@ -123,10 +128,60 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     })
   }, [])
 
+  useEffect(() => {
+    return onTokenRefreshed((nextToken) => {
+      setTokenState(nextToken)
+      if (nextToken) {
+        setSessionExpiredMessage(null)
+      }
+    })
+  }, [])
+
+  // Proactively refresh Supabase session before expiry and whenever user returns to an idle tab.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    const renewIfNeeded = () => {
+      const current = getAuthToken()
+      if (!getRefreshToken()) return
+      if (!current || isTokenExpiringSoon(current, 300)) {
+        void refreshAccessToken()
+      }
+    }
+
+    renewIfNeeded()
+
+    let timerId: number | undefined
+    if (identity?.exp && getRefreshToken()) {
+      const refreshAtMs = (identity.exp - 120) * 1000
+      const delayMs = Math.max(5000, Math.min(refreshAtMs - Date.now(), 2147483647))
+      timerId = window.setTimeout(() => {
+        void refreshAccessToken()
+      }, delayMs)
+    }
+
+    const onFocus = () => renewIfNeeded()
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') renewIfNeeded()
+    }
+
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    return () => {
+      if (timerId !== undefined) window.clearTimeout(timerId)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [identity?.exp, token])
+
   const loginWithToken = useCallback(
-    (newToken: string) => {
+    (newToken: string, newRefreshToken?: string | null) => {
       const cleaned = newToken.trim()
       setAuthToken(cleaned || null)
+      if (newRefreshToken !== undefined) {
+        setRefreshToken(newRefreshToken || null)
+      }
       setTokenState(cleaned || null)
       setSessionExpiredMessage(null)
       setAuthModalOpen(false)
@@ -137,6 +192,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     setAuthToken(null)
+    setRefreshToken(null)
     setTokenState(null)
     setSelectedOrgIdState('')
     setSelectedPeriodIdState('')
@@ -255,7 +311,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         authModalOpen,
         sessionExpiredMessage,
         openAuthModal: () => setAuthModalOpen(true),
-        closeAuthModal: () => setAuthModalOpen(false),
+        closeAuthModal: () => {
+          setSessionExpiredMessage(null)
+          setAuthModalOpen(false)
+        },
         loginWithToken,
         logout,
 

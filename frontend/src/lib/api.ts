@@ -47,7 +47,11 @@ export interface JwtIdentity {
 }
 
 const TOKEN_STORAGE_KEY = 'carbonledger_auth_token'
+const REFRESH_TOKEN_STORAGE_KEY = 'carbonledger_refresh_token'
 const UNAUTHORIZED_EVENT = 'carbonledger:auth:unauthorized'
+const TOKEN_REFRESHED_EVENT = 'carbonledger:auth:refreshed'
+
+let refreshInFlight: Promise<string | null> | null = null
 
 export function getAuthToken(): string | null {
   try {
@@ -66,6 +70,54 @@ export function setAuthToken(token: string | null): void {
     }
   } catch {
     // Ignore storage restrictions
+  }
+}
+
+export function getRefreshToken(): string | null {
+  try {
+    return localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function setRefreshToken(token: string | null): void {
+  try {
+    if (token && token.trim()) {
+      localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, token.trim())
+    } else {
+      localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY)
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+export function clearAuthSession(): void {
+  setAuthToken(null)
+  setRefreshToken(null)
+  notifyTokenRefreshed(null)
+}
+
+export function isTokenExpiringSoon(token: string | null, leewaySeconds = 120): boolean {
+  const parsed = decodeJwtIdentity(token)
+  if (!parsed || parsed.exp === undefined) return false
+  return Date.now() / 1000 >= parsed.exp - leewaySeconds
+}
+
+export function onTokenRefreshed(listener: (token: string | null) => void): () => void {
+  if (typeof window === 'undefined') return () => {}
+  const handler = (ev: Event) => {
+    const custom = ev as CustomEvent<string | null>
+    listener(custom.detail ?? null)
+  }
+  window.addEventListener(TOKEN_REFRESHED_EVENT, handler)
+  return () => window.removeEventListener(TOKEN_REFRESHED_EVENT, handler)
+}
+
+function notifyTokenRefreshed(token: string | null) {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(TOKEN_REFRESHED_EVENT, { detail: token }))
   }
 }
 
@@ -159,12 +211,71 @@ function extractErrorMessage(errorData: Record<string, unknown>, status: number)
   return `Request failed with HTTP ${status}`
 }
 
+function isAuthEndpoint(endpoint: string): boolean {
+  return endpoint.startsWith('/api/auth/')
+}
+
+export async function refreshAccessToken(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight
+
+  const currentRefreshToken = getRefreshToken()
+  if (!currentRefreshToken) return null
+
+  refreshInFlight = (async () => {
+    try {
+      const response = await fetch(buildApiUrl('/api/auth/refresh'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: currentRefreshToken }),
+      })
+
+      if (!response.ok) {
+        if (response.status === 400 || response.status === 401 || response.status === 403) {
+          clearAuthSession()
+        }
+        return null
+      }
+
+      const data = (await response.json()) as {
+        access_token?: string
+        refresh_token?: string | null
+      }
+      if (!data.access_token) {
+        return null
+      }
+
+      setAuthToken(data.access_token)
+      if (data.refresh_token) {
+        setRefreshToken(data.refresh_token)
+      }
+      notifyTokenRefreshed(data.access_token)
+      return data.access_token
+    } catch {
+      return null
+    } finally {
+      refreshInFlight = null
+    }
+  })()
+
+  return refreshInFlight
+}
+
+async function ensureFreshTokenForEndpoint(endpoint: string): Promise<void> {
+  if (isAuthEndpoint(endpoint)) return
+  const current = getAuthToken()
+  if ((!current || isTokenExpiringSoon(current, 120)) && getRefreshToken()) {
+    await refreshAccessToken()
+  }
+}
+
 async function request<T>(
   endpoint: string,
   options?: RequestInit,
   includeJsonContentType = true,
+  hasRetried = false,
 ): Promise<ApiResponse<T>> {
   try {
+    await ensureFreshTokenForEndpoint(endpoint)
     const authHeaders = buildAuthHeaders(options?.headers)
     const headers: Record<string, string> = includeJsonContentType
       ? { 'Content-Type': 'application/json', ...authHeaders }
@@ -176,9 +287,20 @@ async function request<T>(
     })
 
     if (!response.ok) {
+      if (response.status === 401 && !hasRetried && !isAuthEndpoint(endpoint) && getRefreshToken()) {
+        const refreshed = await refreshAccessToken()
+        if (refreshed) {
+          return request<T>(endpoint, options, includeJsonContentType, true)
+        }
+      }
+
       const errorData = (await response.json().catch(() => ({}))) as Record<string, unknown>
-      const detail = extractErrorMessage(errorData, response.status)
-      if (response.status === 401) {
+      let detail = extractErrorMessage(errorData, response.status)
+      if (response.status === 401 && !isAuthEndpoint(endpoint)) {
+        const hadToken = Boolean(getAuthToken())
+        if (!hadToken && /missing authorization/i.test(detail)) {
+          detail = 'Please sign in with your email and password to continue.'
+        }
         notifyUnauthorized(detail)
       }
       return {
@@ -276,10 +398,20 @@ export const api = {
 
   fetchBinaryUrl: async (endpoint: string): Promise<{ url?: string; error?: string }> => {
     try {
-      const response = await fetch(buildApiUrl(endpoint), {
+      await ensureFreshTokenForEndpoint(endpoint)
+      let response = await fetch(buildApiUrl(endpoint), {
         method: 'GET',
         headers: buildAuthHeaders(),
       })
+      if (response.status === 401 && getRefreshToken()) {
+        const refreshed = await refreshAccessToken()
+        if (refreshed) {
+          response = await fetch(buildApiUrl(endpoint), {
+            method: 'GET',
+            headers: buildAuthHeaders(),
+          })
+        }
+      }
       if (!response.ok) {
         if (response.status === 401) {
           notifyUnauthorized('Session expired while retrieving protected evidence file.')
