@@ -52,6 +52,32 @@ GEOGRAPHY_ALIASES: Dict[str, str] = {
     "world": "GLOBAL",
 }
 
+ACTIVITY_TYPE_ALIASES: Dict[str, str] = {
+    "diesel": "diesel",
+    "diesel_fuel": "diesel",
+    "diesel_oil": "diesel",
+    "hsd": "diesel",
+    "stationary_diesel": "diesel",
+    "mobile_diesel": "diesel",
+    "electricity": "electricity",
+    "grid_electricity": "electricity",
+    "purchased_electricity": "electricity",
+    "petrol": "petrol",
+    "gasoline": "petrol",
+    "motor_gasoline": "petrol",
+    "natural_gas": "natural_gas",
+    "lpg": "lpg",
+    "steel": "purchased_goods_steel",
+    "purchased_goods_steel": "purchased_goods_steel",
+}
+
+
+def normalize_activity_type(activity_type: Optional[str]) -> str:
+    if not activity_type:
+        return ""
+    tok = activity_type.strip().lower().replace("-", "_").replace(" ", "_")
+    return ACTIVITY_TYPE_ALIASES.get(tok, tok)
+
 
 def normalize_geography(geo: Optional[str]) -> str:
     if not geo:
@@ -359,9 +385,10 @@ def match_emission_factor(
         stmt = stmt.where(EmissionFactor.factor_set_id == factor_set_id)
 
     all_org_factors = db.execute(stmt).scalars().all()
+    ctx_activity = normalize_activity_type(context["activity_type"])
     type_matched = [
         f for f in all_org_factors
-        if f.activity_type.strip().lower() == context["activity_type"]
+        if normalize_activity_type(f.activity_type) == ctx_activity
     ]
 
     if not type_matched:

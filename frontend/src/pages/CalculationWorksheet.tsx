@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
   Calculator,
@@ -484,6 +485,14 @@ export function CalculationWorksheet() {
                           <ul className="list-disc pl-4 text-[11px] text-amber-800 space-y-0.5">
                             {r.warnings.map((w, i) => <li key={i}>{w}</li>)}
                           </ul>
+                        )}
+                        {r.calculation_status === 'MISSING_FACTOR' && (
+                          <Link
+                            to="/factors"
+                            className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900 hover:bg-amber-100 transition-colors"
+                          >
+                            Upload &amp; Approve Factor →
+                          </Link>
                         )}
                         {r.calculation_status === 'AMBIGUOUS_FACTOR' && r.candidate_factor_ids && r.candidate_factor_ids.length > 0 && (
                           <Button
