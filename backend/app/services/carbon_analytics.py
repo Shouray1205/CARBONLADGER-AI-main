@@ -55,6 +55,25 @@ KG_PER_TONNE = Decimal("1000")
 DP6 = Decimal("0.000001")
 DP2 = Decimal("0.01")
 
+_RAW_SCOPE_ALIASES: Dict[str, str] = {
+    "1": ScopeLabel.SCOPE_1.value,
+    "scope_1": ScopeLabel.SCOPE_1.value,
+    "scope1": ScopeLabel.SCOPE_1.value,
+    "2": ScopeLabel.SCOPE_2.value,
+    "scope_2": ScopeLabel.SCOPE_2.value,
+    "scope2": ScopeLabel.SCOPE_2.value,
+    "3": ScopeLabel.SCOPE_3.value,
+    "scope_3": ScopeLabel.SCOPE_3.value,
+    "scope3": ScopeLabel.SCOPE_3.value,
+}
+
+
+def _normalize_raw_scope(raw_scope: Optional[str]) -> Optional[str]:
+    if not raw_scope:
+        return None
+    tok = str(raw_scope).strip().lower().replace("-", "_").replace(" ", "_")
+    return _RAW_SCOPE_ALIASES.get(tok)
+
 
 def _q6(val: Decimal) -> Decimal:
     return val.quantize(DP6, rounding=ROUND_HALF_UP)
@@ -352,13 +371,13 @@ def _collect_deduplicated_period_data(
             s3_name = cls_row.scope3_category_name
             cls_status = cls_row.classification_status
         else:
-            raw_scope = cr.scope or (act.scope if act else None)
-            if raw_scope in (
+            normalized_scope = _normalize_raw_scope(cr.scope or (act.scope if act else None))
+            if normalized_scope in (
                 ScopeLabel.SCOPE_1.value,
                 ScopeLabel.SCOPE_2.value,
                 ScopeLabel.SCOPE_3.value,
             ):
-                effective_scope = raw_scope
+                effective_scope = normalized_scope
                 cls_status = "FACTOR_DERIVED"
             else:
                 effective_scope = ScopeLabel.UNCLASSIFIED.value
@@ -406,10 +425,10 @@ def _collect_deduplicated_period_data(
         if cls_row and cls_row.scope == ScopeLabel.UNCLASSIFIED.value:
             if str(act.id) not in unclassified_activity_ids:
                 unclassified_activity_ids.append(str(act.id))
-        elif cls_row is None and act.scope not in (
-            ScopeLabel.SCOPE_1.value,
-            ScopeLabel.SCOPE_2.value,
-            ScopeLabel.SCOPE_3.value,
+        elif (
+            cls_row is None
+            and act.id not in seen_activity_ids
+            and _normalize_raw_scope(act.scope) is None
         ):
             if str(act.id) not in unclassified_activity_ids:
                 unclassified_activity_ids.append(str(act.id))

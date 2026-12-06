@@ -88,6 +88,11 @@ export function Analytics() {
   const [editCatJustification, setEditCatJustification] = useState<string>('')
   const [editCatMethodology, setEditCatMethodology] = useState<string>('')
 
+  const [bulkScope3ModalOpen, setBulkScope3ModalOpen] = useState<boolean>(false)
+  const [bulkScope3Justification, setBulkScope3Justification] = useState<string>(
+    'Screened as not applicable for current operational Scope 1 & 2 reporting boundary.',
+  )
+
   const [intensityModalOpen, setIntensityModalOpen] = useState<boolean>(false)
   const [metricName, setMetricName] = useState<string>('Production Carbon Intensity')
   const [numeratorScope, setNumeratorScope] = useState<string>('all')
@@ -152,6 +157,35 @@ export function Analytics() {
       qc.invalidateQueries({ queryKey: ['analytics-scope-breakdown'] })
     },
     onError: (err) => toast.error('Update failed', (err as Error).message),
+  })
+
+  const bulkScope3NaMutation = useMutation({
+    mutationFn: async () => {
+      const unassessed = (scopeQuery.data?.scope3_categories ?? []).filter(
+        (c) => c.applicability_status === 'NOT_ASSESSED',
+      )
+      const reason = bulkScope3Justification.trim()
+      if (!reason) throw new Error('Justification is required to mark categories NOT_APPLICABLE.')
+      for (const cat of unassessed) {
+        await apiOrThrow(
+          api.put(
+            `/api/scope3/category-status/${cat.category_number}?organization_id=${encodeURIComponent(selectedOrgId)}`,
+            {
+              reporting_period_id: selectedPeriodId || undefined,
+              applicability_status: 'NOT_APPLICABLE',
+              justification: reason,
+            },
+          ),
+        )
+      }
+      return unassessed.length
+    },
+    onSuccess: (count) => {
+      toast.success('Scope 3 screening saved', `Marked ${count} unassessed categories as NOT_APPLICABLE.`)
+      setBulkScope3ModalOpen(false)
+      qc.invalidateQueries({ queryKey: ['analytics-scope-breakdown'] })
+    },
+    onError: (err) => toast.error('Bulk screening failed', (err as Error).message),
   })
 
   const createIntensityMutation = useMutation({
@@ -694,12 +728,28 @@ export function Analytics() {
           {/* GHG Protocol Scope 3 Categories (1–15) */}
           <Card className="cl-card-shadow">
             <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Layers className="h-4 w-4 text-primary" /> GHG Protocol Scope 3 Categories (1–15)
-              </CardTitle>
-              <CardDescription>
-                Mark categories applicable, not applicable with documented reasoning, or not yet assessed.
-              </CardDescription>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Layers className="h-4 w-4 text-primary" /> GHG Protocol Scope 3 Categories (1–15)
+                  </CardTitle>
+                  <CardDescription>
+                    Mark categories applicable, not applicable with documented reasoning, or not yet assessed.
+                  </CardDescription>
+                </div>
+                {canWrite &&
+                  (scopeQuery.data?.scope3_categories ?? []).some(
+                    (c) => c.applicability_status === 'NOT_ASSESSED',
+                  ) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setBulkScope3ModalOpen(true)}
+                    >
+                      Mark Unassessed as N/A
+                    </Button>
+                  )}
+              </div>
             </CardHeader>
             <CardContent>
               <ResponsiveTable>
@@ -884,6 +934,44 @@ export function Analytics() {
             <Button variant="outline" size="sm" onClick={() => setScope3ModalOpen(false)}>Cancel</Button>
             <Button size="sm" onClick={() => scope3UpdateMutation.mutate()} disabled={scope3UpdateMutation.isPending}>
               Save Assessment
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {/* Bulk Mark Unassessed Scope 3 Categories as N/A Modal */}
+      <Dialog
+        open={bulkScope3ModalOpen}
+        onClose={() => setBulkScope3ModalOpen(false)}
+        title="Mark Unassessed Scope 3 Categories as N/A"
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-3 text-xs">
+          <p className="text-muted-foreground">
+            All remaining <span className="font-semibold">NOT_ASSESSED</span> categories will be marked{' '}
+            <span className="font-semibold">NOT_APPLICABLE</span> with the justification below.
+          </p>
+          <div>
+            <label className="mb-1 block font-medium text-muted-foreground">
+              Audit Justification (Required)
+            </label>
+            <textarea
+              rows={3}
+              value={bulkScope3Justification}
+              onChange={(e) => setBulkScope3Justification(e.target.value)}
+              className="w-full rounded-md border bg-background px-3 py-2 text-xs"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" size="sm" onClick={() => setBulkScope3ModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => bulkScope3NaMutation.mutate()}
+              disabled={bulkScope3NaMutation.isPending || !bulkScope3Justification.trim()}
+            >
+              {bulkScope3NaMutation.isPending ? 'Saving...' : 'Confirm & Mark N/A'}
             </Button>
           </div>
         </div>
