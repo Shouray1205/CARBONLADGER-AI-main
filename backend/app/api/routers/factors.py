@@ -572,14 +572,39 @@ def delete_factor_set_endpoint(
         if factor_ids
         else None
     )
-    if has_run_ref or has_result_ref or has_legacy_ref:
+    if has_legacy_ref:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete emission factor set because legacy calculation records reference it.",
+        )
+
+    is_archived = fs.approval_status == FactorSetStatus.ARCHIVED.value
+    if (has_run_ref or has_result_ref) and not is_archived:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                "Cannot delete emission factor set because historical calculation runs or results "
-                "reference it. Archive it instead."
+                "Cannot delete an active factor set referenced by historical calculations. "
+                "Archive it first, then delete."
             ),
         )
+
+    if has_run_ref or has_result_ref:
+        db.execute(
+            update(CalculationRun)
+            .where(CalculationRun.factor_set_id == fs.id)
+            .values(factor_set_id=None)
+        )
+        db.execute(
+            update(CalculationResult)
+            .where(CalculationResult.factor_set_id == fs.id)
+            .values(factor_set_id=None)
+        )
+        if factor_ids:
+            db.execute(
+                update(CalculationResult)
+                .where(CalculationResult.emission_factor_id.in_(factor_ids))
+                .values(emission_factor_id=None)
+            )
 
     db.execute(
         update(EmissionFactorSet)

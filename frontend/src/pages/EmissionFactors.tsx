@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { api, getAuthToken, type PaginatedResponse } from '@/lib/api'
+import { useToast } from '@/contexts/ToastContext'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -61,6 +62,7 @@ function FactorStatusBadge({ status }: { status: string }) {
 
 export function EmissionFactors() {
   const { selectedOrgId: wsOrgId, token: wsToken, canWrite, isAdmin, openAuthModal } = useWorkspace()
+  const toast = useToast()
   const [authRequired, setAuthRequired] = useState<boolean>(!getAuthToken())
   const [organizations, setOrganizations] = useState<OrganizationItem[]>([])
   const [selectedOrgId, setSelectedOrgId] = useState<string>(wsOrgId || '')
@@ -263,6 +265,7 @@ export function EmissionFactors() {
 
     if (res.error) {
       setBanner({ type: 'error', text: res.error })
+      toast.error('Delete failed', res.error)
       setDeleteTarget(null)
       return
     }
@@ -273,10 +276,12 @@ export function EmissionFactors() {
     if (setFilter === target.id) {
       setSetFilter('')
     }
+    const successMsg = `Emission factor set '${target.set_name}' (v${target.version}) deleted.`
     setBanner({
       type: 'success',
-      text: `Emission factor set '${target.set_name}' (v${target.version}) deleted.`,
+      text: successMsg,
     })
+    toast.success('Factor set deleted', successMsg)
     fetchRegistryData()
   }
 
