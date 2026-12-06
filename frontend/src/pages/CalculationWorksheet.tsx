@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -83,6 +83,11 @@ export function CalculationWorksheet() {
 
   const [runs, setRuns] = useState<CalculationRun[]>([])
   const [activeRun, setActiveRun] = useState<CalculationRun | null>(null)
+  const activeRunIdRef = useRef<string | undefined>(undefined)
+
+  useEffect(() => {
+    activeRunIdRef.current = activeRun?.id
+  }, [activeRun?.id])
   const [results, setResults] = useState<CalculationResultItem[]>([])
   const [logs, setLogs] = useState<CalculationLogItem[]>([])
   const [loading, setLoading] = useState<boolean>(true)
@@ -116,7 +121,7 @@ export function CalculationWorksheet() {
     }
   }, [selectedOrgId, wsToken])
 
-  const fetchContextAndRuns = useCallback(async () => {
+  const fetchContextAndRuns = useCallback(async (preferredRunId?: string) => {
     if (!getAuthToken()) {
       setAuthRequired(true)
       setLoading(false)
@@ -145,16 +150,19 @@ export function CalculationWorksheet() {
     if (runsRes.data) {
       setRuns(runsRes.data.items)
       if (runsRes.data.items.length > 0) {
-        const targetRun = runsRes.data.items.find((r) => r.id === activeRun?.id) || runsRes.data.items[0]
+        const lookupId = typeof preferredRunId === 'string' ? preferredRunId : activeRunIdRef.current
+        const targetRun = runsRes.data.items.find((r) => r.id === lookupId) || runsRes.data.items[0]
+        activeRunIdRef.current = targetRun.id
         setActiveRun(targetRun)
       } else {
+        activeRunIdRef.current = undefined
         setActiveRun(null)
         setResults([])
         setLogs([])
       }
     }
     setLoading(false)
-  }, [selectedOrgId, activeRun?.id, wsToken])
+  }, [selectedOrgId, wsToken])
 
   const fetchRunDetails = useCallback(async (runId: string) => {
     const [resResp, logsResp] = await Promise.all([
@@ -200,9 +208,10 @@ export function CalculationWorksheet() {
         type: 'success',
         text: `Calculation run completed (${res.data.status}): ${res.data.matched_count} calculated, ${res.data.missing_count} missing, ${res.data.ambiguous_count} ambiguous.`,
       })
+      activeRunIdRef.current = res.data.id
       setActiveRun(res.data)
-      fetchContextAndRuns()
-      fetchRunDetails(res.data.id)
+      void fetchContextAndRuns(res.data.id)
+      void fetchRunDetails(res.data.id)
     }
   }
 
@@ -235,7 +244,7 @@ export function CalculationWorksheet() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={fetchContextAndRuns} disabled={loading}>
+          <Button variant="outline" size="sm" onClick={() => fetchContextAndRuns()} disabled={loading}>
             <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
