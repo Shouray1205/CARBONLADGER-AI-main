@@ -12,7 +12,8 @@
 | `synthetic_electricity_bill_jan2026.pdf` | Text PDF (A4) | Synthetic `12.5 MWh` purchased electricity invoice -> deterministic normalization to `12500.000000 kWh` (Scope 2) |
 | `synthetic_diesel_invoice_feb2026.jpg` | Photographed JPEG | Synthetic `420 litres` stationary diesel invoice (Scope 1) |
 | `synthetic_supplier_declaration_mar2026.csv` | Tabular CSV | Synthetic `2.4 tonnes` purchased steel logistics declaration -> deterministic normalization to `2400.000000 kg` (Scope 3) |
-| `test_emission_factors_demo.csv` | Factor Registry CSV | User-provided synthetic test factors (`TEST_FIXTURE_ONLY`) for Scope 1, 2, and 3 |
+| `test_emission_factors_demo.csv` | Factor Registry CSV | User-provided synthetic test factors (`TEST_FIXTURE_ONLY`) for Scope 1, 2, and 3 (FY 2026) |
+| `diesel_and_electricity_factors_2024_demo.csv` | Factor Registry CSV | Sample FY 2024-25 Scope 1 Diesel & Scope 2 Grid Electricity fixture CSV (`TEST_FIXTURE_ONLY`, auto-mapped canonical headers) |
 
 ## Seeding & Safe Demo Reset (Windows PowerShell)
 

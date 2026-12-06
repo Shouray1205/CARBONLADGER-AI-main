@@ -30,8 +30,8 @@ flowchart LR
 
 | Layer | Key Modules | Responsibility |
 |---|---|---|
-| **API Routers** | `organizations.py`, `reporting_periods.py`, `evidence.py`, `activities.py`, `factors.py`, `calculations.py`, `gaps.py`, `worksheets.py`, `analytics.py`, `reports.py`, `health.py` | REST endpoints, request schema validation, tenant & RBAC dependency guards |
-| **Core & Security** | `config.py`, `database.py`, `auth.py`, `exceptions.py`, `logging.py` | Environment settings & production fail-safes, SQLAlchemy engine/pooling, Supabase JWT verification, `organization_memberships` RBAC, structured JSON logs |
+| **API Routers** | `auth.py`, `organizations.py`, `reporting_periods.py`, `evidence.py`, `activities.py`, `factors.py`, `calculations.py`, `gaps.py`, `worksheets.py`, `analytics.py`, `reports.py`, `health.py` | Email/password Supabase auth proxy (`/api/auth/*`), REST endpoints, request schema validation, tenant & RBAC dependency guards |
+| **Core & Security** | `config.py`, `database.py`, `auth.py`, `exceptions.py`, `logging.py` | Environment settings & production fail-safes, SQLAlchemy engine/pooling, Supabase JWT verification + email-matched `UserProfile` sync, `organization_memberships` RBAC, structured JSON logs |
 | **Multimodal Intake & AI** | `file_validator.py`, `intake_service.py`, `parsers/*`, `extractors/*`, `nexus_client.py`, `extraction_service.py` | Magic-byte/size validation (`50 MB`), SHA-256 hashing, PDF/OCR/Image/XLSX/CSV/Audio parsing, server-side Nexus API calls |
 | **Source Ledger & Normalization** | `normalization.py`, `provenance.py`, `duplicate_detector.py` | `UnitConversionRegistry` (`ROUND_HALF_UP`, `Decimal`), immutable raw values + revision logs, duplicate flagging |
 | **Factors & Calculation Engine** | `factor_registry.py`, `factor_matcher.py`, `calculation_engine.py` | Versioned CSV/XLSX emission factor sets, deterministic activity-to-factor matching, auditable calculation logs & formula strings |
@@ -56,7 +56,7 @@ All tables are created and versioned exclusively via Alembic:
 
 ## 4. Security & Tenant Isolation Boundaries
 
-- **Authentication**: Every protected endpoint requires a verified Supabase JWT (`RS256`/`ES256` JWKS or `HS256`).
+- **Authentication**: Email/password sign-in, sign-up, and silent token refresh are proxied through `/api/auth/*` with automatic IPv4 retries (`8.8.8.8`/`1.1.1.1` container DNS fallback). Every protected endpoint requires a verified Supabase JWT (`RS256`/`ES256` JWKS or `HS256`), and frontend clients automatically renew expiring sessions via `/api/auth/refresh`.
 - **RBAC**: Roles (`admin`, `analyst`, `auditor`) are resolved solely from `organization_memberships` in PostgreSQL; client JWT `role` claims are ignored.
 - **No Frontend Arithmetic or Secrets**: All calculations execute server-side in Python `Decimal`; `NEXUS_API_KEY` never leaves the backend environment.
 - **Private Downloads**: Stored evidence, PDF/XLSX reports, and audio summaries require authenticated organization membership on every download call.

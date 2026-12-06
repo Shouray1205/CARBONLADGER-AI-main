@@ -26,11 +26,11 @@ Corporate carbon reporting routinely breaks down on auditability:
 - **Multimodal Private Evidence Intake**: Validated PDF, scanned PDF, JPG/PNG/WEBP, XLSX/CSV, and WAV/MP3/M4A uploads (`50 MB` limit, magic-byte validation, SHA-256 tamper hashes, org-scoped private storage).
 - **Nexus AI Extraction & Provenance Ledger**: Extracts quantities, units, dates, suppliers, and exact page/row/image locators; preserves immutable raw numbers alongside analyst corrections (`activity_revisions`).
 - **Deterministic Unit Normalization**: Converts energy (`MWh -> kWh`), volume (`kL/m³ -> litres`), distance (`miles -> km`), and mass (`tonnes -> kg`) in `Decimal` with density gating and full `conversion_logs`.
-- **Versioned Emission Factor Registry**: CSV/XLSX upload, validation, approval lifecycle, and deterministic matching with strict ambiguity/expiry rejection.
+- **Versioned Emission Factor Registry**: CSV/XLSX upload, validation, approval/archival/cleanup lifecycle, and deterministic matching with activity-type alias normalization and strict ambiguity/expiry rejection.
 - **Deterministic Calculation Engine**: Auditable formula strings, factor version pinning, calculation logs, and automatic staleness marking when ledger or factor versions change.
 - **Evidence Gap Detection & Analyst-to-Auditor Workflow**: Detects missing periods, missing locators, unverified records, or missing factors without silent estimation; enforces `DRAFT -> GAP_REVIEW -> SUBMITTED -> UNDER_REVIEW -> CHANGES_REQUESTED / APPROVED -> FINALIZED`.
-- **Scope 1 / 2 / 3 Analytics & Intensity KPIs**: Rule-based GHG Scope 1/2/3 classification (plus Scope 3 Category 1–15 configs), reporting period comparisons, and verified intensity denominators.
-- **Audit PDF, 8-Sheet Excel, Grounded Narrative & 60s Voice Summary**: Exports ReportLab PDF + openpyxl workbooks reconciled to frozen `ReportSnapshot` totals (automatically watermarked **DRAFT** for unapproved/stale periods), numeric-verified AI commentary, and configurable spoken summaries.
+- **Scope 1 / 2 / 3 Analytics & Intensity KPIs**: Rule-based GHG Scope 1/2/3 classification (plus Scope 3 Category 1–15 screening including bulk N/A assessment), factor-derived scope fallback, reporting period comparisons, and verified intensity denominators.
+- **Audit PDF, 8-Sheet Excel, Grounded Narrative & 60s Voice Summary**: Exports wrapped-table ReportLab PDF + openpyxl workbooks reconciled to frozen `ReportSnapshot` totals (automatically watermarked **DRAFT** for unapproved/stale periods), numeric-verified AI commentary, and configurable spoken summaries.
 
 ---
 
@@ -57,7 +57,7 @@ Detailed diagrams and module contracts live in [docs/ARCHITECTURE.md](./docs/ARC
 | **Frontend** | React 18, TypeScript, Vite 5, Tailwind CSS, TanStack Query, React Router, Recharts, Vitest |
 | **Backend** | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic Settings, PyMuPDF, openpyxl, ReportLab, Pillow, httpx, structlog |
 | **Database** | PostgreSQL 16 (production / Docker) & SQLite (isolated CI/local test runs) |
-| **Auth** | Supabase JWT (`RS256`/`ES256` JWKS & `HS256`), DB-backed organization RBAC (`admin`, `analyst`, `auditor`) |
+| **Auth** | Email/Password Supabase Auth proxy (`/api/auth/*`) with silent `refresh_token` renewal, Supabase JWT (`RS256`/`ES256` JWKS & `HS256`), DB-backed organization RBAC (`admin`, `analyst`, `auditor`) |
 | **AI & Audio** | Server-side Navigate Labs Nexus API (`/v1/chat/completions`, `/audio/speech`) + external OpenAI-compatible/disabled TTS fallback |
 | **CI & Deployment** | GitHub Actions, Docker + Compose + Nginx, Render ([render.yaml](./render.yaml)), Vercel ([frontend/vercel.json](./frontend/vercel.json)) |
 
@@ -89,7 +89,7 @@ Detailed diagrams and module contracts live in [docs/ARCHITECTURE.md](./docs/ARC
    .\.venv\Scripts\python -m pip install -r requirements.txt
    .\.venv\Scripts\python -m pip install -r requirements-dev.txt
    Copy-Item .env.example .env
-   # Edit backend/.env with DATABASE_URL, SUPABASE_JWT_SECRET, and optional NEXUS_API_KEY
+   # Edit backend/.env with DATABASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_JWT_SECRET, and optional NEXUS_API_KEY
    .\.venv\Scripts\python -m alembic upgrade head
    .\.venv\Scripts\python -m uvicorn main:app --reload --port 8000
    ```
@@ -106,7 +106,7 @@ Detailed diagrams and module contracts live in [docs/ARCHITECTURE.md](./docs/ARC
 
 ```powershell
 Copy-Item .env.example .env
-# Edit root .env with strong POSTGRES_PASSWORD, SECRET_KEY (>=32 chars), and SUPABASE_JWT_SECRET (>=32 chars)
+# Edit root .env with strong POSTGRES_PASSWORD, SECRET_KEY (>=32 chars), SUPABASE_URL, SUPABASE_ANON_KEY, and SUPABASE_JWT_SECRET (>=32 chars)
 docker compose build
 docker compose up -d
 docker compose exec backend alembic upgrade head

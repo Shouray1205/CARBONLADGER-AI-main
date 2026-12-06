@@ -103,7 +103,7 @@ export function CalculationWorksheet() {
   const [showLogs, setShowLogs] = useState<boolean>(false)
 
   const fetchOrganizations = useCallback(async () => {
-    if (!getAuthToken()) {
+    if (!wsToken) {
       setAuthRequired(true)
       return
     }
@@ -122,7 +122,7 @@ export function CalculationWorksheet() {
   }, [selectedOrgId, wsToken])
 
   const fetchContextAndRuns = useCallback(async (preferredRunId?: string) => {
-    if (!getAuthToken()) {
+    if (!wsToken) {
       setAuthRequired(true)
       setLoading(false)
       return

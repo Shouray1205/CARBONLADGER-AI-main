@@ -49,9 +49,10 @@ Only variables actually read by `backend/app/core/config.py` are listed below.
 | `SUPABASE_JWT_SECRET` | `""` | Required if using HS256 JWTs | Symmetric secret verified by `verify_supabase_jwt()` |
 | `SUPABASE_JWT_AUDIENCE` | `authenticated` | Match Supabase JWT `aud` | Enforced JWT audience claim |
 | `SUPABASE_JWT_ISSUER` | `""` | Recommended in production | Optional JWT `iss` verification |
-| `SUPABASE_JWKS_URL` | `""` | Recommended if using RS256/ES256 | JWKS endpoint cached in memory (`JWKSCache`, TTL 1h) |
-| `SUPABASE_URL` | `""` | Optional | Used to derive default JWKS URL (`${SUPABASE_URL}/auth/v1/.well-known/jwks.json`) and health status |
-| `SUPABASE_SERVICE_KEY` | `""` | Optional | Reserved server-side Supabase credential |
+| `SUPABASE_JWKS_URL` | `""` | Recommended if using RS256/ES256 | JWKS endpoint cached in memory (`JWKSCache`, TTL 1h, IPv4 transport) |
+| `SUPABASE_URL` | `""` | Required for `/api/auth/*` & JWKS auto-discovery | Supabase project URL (`https://<project-ref>.supabase.co`) used for `/auth/v1/*` proxy & JWKS |
+| `SUPABASE_ANON_KEY` | `""` | Required for `/api/auth/*` | Public anon key sent as `apikey` header by backend `/api/auth/login`, `/signup`, `/refresh` proxy |
+| `SUPABASE_SERVICE_KEY` | `""` | Optional | Reserved server-side Supabase credential (also accepted as fallback if `SUPABASE_ANON_KEY` unset) |
 | `SUPABASE_STORAGE_BUCKET` | `carbonledger-evidence` | Optional | Bucket label |
 
 > **Startup Fail-Safe**: When `ENVIRONMENT=production`, `Settings.validate_production_settings()` fails fast on startup if `DEBUG=true`, `SECRET_KEY` is empty/`CHANGE_ME`/`< 32 chars`, `CORS_ORIGINS` is empty or contains `*`, or none of `SUPABASE_JWT_SECRET`, `SUPABASE_JWKS_URL`, or `SUPABASE_URL` is set.

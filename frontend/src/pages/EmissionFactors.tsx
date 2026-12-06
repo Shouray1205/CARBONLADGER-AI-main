@@ -107,7 +107,7 @@ export function EmissionFactors() {
   const [validationErrors, setValidationErrors] = useState<string | null>(null)
 
   const fetchOrganizations = useCallback(async () => {
-    if (!getAuthToken()) {
+    if (!wsToken) {
       setAuthRequired(true)
       return
     }
@@ -126,7 +126,7 @@ export function EmissionFactors() {
   }, [selectedOrgId, wsToken])
 
   const fetchRegistryData = useCallback(async () => {
-    if (!getAuthToken()) {
+    if (!wsToken) {
       setAuthRequired(true)
       setLoading(false)
       return

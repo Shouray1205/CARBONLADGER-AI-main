@@ -95,15 +95,20 @@ Analyst uploads files
 
 | Module | Responsibility |
 |---|---|
-| `app/api/routers/` | HTTP endpoints, request validation, auth checks |
-| `app/services/extraction.py` | Gemini API calls, structured output parsing |
-| `app/services/normalization.py` | Unit conversion registry (Decimal, no LLM) |
-| `app/services/factor_registry.py` | Load, validate, and serve approved factors |
-| `app/services/calculator.py` | **Core calculation engine** — Decimal arithmetic |
-| `app/services/validation.py` | Coverage gap detection, duplicate checks |
-| `app/services/reporting.py` | PDF/Excel report generation |
-| `app/core/config.py` | Settings from environment (pydantic-settings) |
-| `app/core/logging.py` | Structured JSON logs (structlog) |
+| `app/api/routers/` | HTTP endpoints (`auth.py`, evidence, ledger, factors, calculations, gaps, worksheets, analytics, reports, health) |
+| `app/services/extraction_service.py` | Server-side AI calls (`nexus_client.py`), structured output parsing |
+| `app/services/normalization.py` | Unit conversion registry (`Decimal`, no LLM) |
+| `app/services/factor_registry.py` | Load, validate, approve/archive, and serve versioned factor sets |
+| `app/services/factor_matcher.py` | Deterministic factor lookup with unit/geography/year/activity-alias matching |
+| `app/services/calculation_engine.py` | **Core calculation engine** — `Decimal` arithmetic |
+| `app/services/evidence_gap_detector.py` | Coverage gap detection, duplicate checks |
+| `app/services/approval_workflow.py` | Two-person separation-of-duties (`DRAFT -> SUBMITTED -> APPROVED -> FINALIZED`) |
+| `app/services/scope_classifier.py` | Deterministic GHG Scope 1/2/3 & Category 1–15 screening |
+| `app/services/carbon_analytics.py` | Deduplicated Scope 1/2/3 aggregations, trend, YoY, intensity KPIs |
+| `app/services/report_generator.py` | Immutable `ReportSnapshot`, ReportLab PDF, companion openpyxl workbook (`workbook_generator.py`) |
+| `app/core/config.py` | Settings from environment (`pydantic-settings`) |
+| `app/core/auth.py` | Supabase JWT (`RS256`/`ES256` JWKS & `HS256`) verification + PostgreSQL RBAC |
+| `app/core/logging.py` | Structured JSON logs (`structlog`) |
 | `app/core/exceptions.py` | Centralized typed exception hierarchy |
 | `app/core/database.py` | SQLAlchemy session management |
 
@@ -159,7 +164,7 @@ PUBLIC INTERNET
 1. Gemini API key stored only in backend environment — never in frontend
 2. File downloads use short-lived pre-signed URLs, never direct storage paths
 3. All database queries are org-scoped (`WHERE org_id = ?`) — users cannot query across organizations
-4. JWT tokens expire after 60 minutes; refresh tokens stored in `httpOnly` cookies
+4. Short-lived Supabase JWT access tokens and refresh tokens are persisted in browser storage (`localStorage`) and automatically renewed in the background / on `401` via `/api/auth/refresh`
 5. File uploads are hash-verified on receipt; stored originals are never modified
 
 ---
