@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 from uuid import UUID
-from xml.sax.saxutils import escape as xml_escape
+from xml.sax.saxutils import escape as xml_escape, unescape as xml_unescape
 
 from reportlab.graphics.charts.barcharts import VerticalBarChart
 from reportlab.graphics.shapes import Drawing, String as RLString
@@ -770,6 +770,15 @@ def generate_pdf_bytes(
         fontSize=8,
         leading=10.5,
         textColor=colors.HexColor("#4B5563"),
+        splitLongWords=1,
+    )
+    cell_style = ParagraphStyle(
+        "CLCell",
+        parent=styles["Normal"],
+        fontSize=8,
+        leading=10.5,
+        textColor=colors.HexColor("#1F2937"),
+        splitLongWords=1,
     )
     warn_box_style = ParagraphStyle(
         "CLWarn",
@@ -782,7 +791,21 @@ def generate_pdf_bytes(
     )
 
     def _tbl(data: List[List[Any]], col_widths: Optional[List[float]] = None) -> Table:
-        t = Table(data, colWidths=col_widths, repeatRows=1)
+        wrapped_data: List[List[Any]] = []
+        for r_idx, row in enumerate(data):
+            if r_idx == 0:
+                wrapped_data.append(row)
+                continue
+            wrapped_row: List[Any] = []
+            for cell in row:
+                if isinstance(cell, str):
+                    safe_xml = xml_escape(xml_unescape(cell))
+                    wrapped_row.append(Paragraph(safe_xml, cell_style))
+                else:
+                    wrapped_row.append(cell)
+            wrapped_data.append(wrapped_row)
+
+        t = Table(wrapped_data, colWidths=col_widths, repeatRows=1)
         t.setStyle(
             TableStyle(
                 [
@@ -992,7 +1015,7 @@ def generate_pdf_bytes(
                 _safe_text(ef.get("source_name")),
                 _safe_text(ef.get("applicable_year")),
             ])
-        story.append(_tbl(ef_rows, col_widths=[50 * mm, 22 * mm, 45 * mm, 38 * mm, 18 * mm]))
+        story.append(_tbl(ef_rows, col_widths=[46 * mm, 18 * mm, 38 * mm, 49 * mm, 22 * mm]))
 
     # ── 12. Calculation Formulas and Results ─────────────────────────────────
     story.append(Paragraph("12. Calculation Formulas and Results", h1_style))
@@ -1038,7 +1061,7 @@ def generate_pdf_bytes(
                 Paragraph(_safe_text(g.get("title")), small_style),
                 Paragraph(_safe_text(g.get("resolution_note")), small_style),
             ])
-        story.append(_tbl(g_rows, col_widths=[20 * mm, 36 * mm, 28 * mm, 45 * mm, 44 * mm]))
+        story.append(_tbl(g_rows, col_widths=[18 * mm, 38 * mm, 35 * mm, 41 * mm, 41 * mm]))
 
     # ── 15. Assumptions and Limitations ──────────────────────────────────────
     story.append(Paragraph("15. Assumptions and Limitations", h1_style))
@@ -1074,7 +1097,7 @@ def generate_pdf_bytes(
                 _safe_text(d.get("actor_role")),
                 _safe_text(d.get("created_at")),
             ])
-        story.append(_tbl(dec_rows, col_widths=[28 * mm, 44 * mm, 40 * mm, 22 * mm, 39 * mm]))
+        story.append(_tbl(dec_rows, col_widths=[22 * mm, 42 * mm, 46 * mm, 18 * mm, 45 * mm]))
 
     # ── 17. Source References and Appendices ─────────────────────────────────
     story.append(Paragraph("17. Source References and Appendices", h1_style))
