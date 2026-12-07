@@ -7,16 +7,28 @@ No secrets are hard-coded. Pydantic-settings validates types at startup.
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
-from typing import List
+from pathlib import Path
+from typing import List, Tuple
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+_ROOT_ENV = _BACKEND_DIR.parent / ".env"
+_BACKEND_ENV = _BACKEND_DIR / ".env"
+
+
+def _resolve_env_files() -> Tuple[Path, ...]:
+    if os.getenv("ENVIRONMENT", "").lower() == "test" or "PYTEST_CURRENT_TEST" in os.environ:
+        return ()
+    return (_ROOT_ENV, _BACKEND_ENV)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=_resolve_env_files(),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",

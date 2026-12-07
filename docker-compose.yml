@@ -26,6 +26,9 @@ services:
       dockerfile: Dockerfile
     container_name: carbonledger_backend
     restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
     dns:
       - 8.8.8.8
       - 1.1.1.1
@@ -41,26 +44,16 @@ services:
       DB_POOL_RECYCLE: ${DB_POOL_RECYCLE:-1800}
       DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-30}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY (at least 32 chars) in root .env}
-      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-}
       SUPABASE_JWT_AUDIENCE: ${SUPABASE_JWT_AUDIENCE:-authenticated}
-      SUPABASE_JWT_ISSUER: ${SUPABASE_JWT_ISSUER:-}
-      SUPABASE_JWKS_URL: ${SUPABASE_JWKS_URL:-}
-      SUPABASE_URL: ${SUPABASE_URL:-}
-      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
-      SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_KEY:-}
       STORAGE_BACKEND: local
       LOCAL_STORAGE_PATH: /app/uploads
       MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-50}
-      NEXUS_API_KEY: ${NEXUS_API_KEY:-}
       NEXUS_BASE_URL: ${NEXUS_BASE_URL:-https://nexusapi.navigatelabs.ai/v1}
       NEXUS_EXTRACTION_MODEL: ${NEXUS_EXTRACTION_MODEL:-nova-micro}
-      NEXUS_NARRATIVE_MODEL: ${NEXUS_NARRATIVE_MODEL:-}
       NEXUS_AUDIO_MODEL: ${NEXUS_AUDIO_MODEL:-whisper-1}
       NEXUS_TTS_MODEL: ${NEXUS_TTS_MODEL:-polly-standard}
       NEXUS_TTS_VOICE: ${NEXUS_TTS_VOICE:-Joanna}
       TTS_PROVIDER: ${TTS_PROVIDER:-nexus}
-      TTS_EXTERNAL_URL: ${TTS_EXTERNAL_URL:-}
-      TTS_EXTERNAL_API_KEY: ${TTS_EXTERNAL_API_KEY:-}
     ports:
       - "8001:8000"
     volumes:

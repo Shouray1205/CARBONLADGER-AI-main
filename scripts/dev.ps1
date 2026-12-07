@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 # CarbonLedger AI — Windows-compatible Makefile equivalent
 # Save as: scripts/dev.ps1  (run from repo root)
 # Usage:  .\scripts\dev.ps1 <command>
@@ -51,7 +51,7 @@ switch ($Command) {
     "backend-run" {
         Set-Location "$RootDir\backend"
         if (Test-Path ".venv\Scripts\Activate.ps1") { .\.venv\Scripts\Activate.ps1 }
-        if (-not (Test-Path ".env")) {
+        if (-not (Test-Path ".env") -and -not (Test-Path "$RootDir\.env")) {
             Copy-Item ".env.example" ".env"
             Write-Host "Copied .env.example to .env — edit it before production use." -ForegroundColor Yellow
         }
